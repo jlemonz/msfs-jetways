@@ -6,6 +6,14 @@ three jetways at one stand**, and how to show that airport in the shared **Jetwa
 The sim can only move one jetway per stand, and it picks the door itself. Here every jetway is a copy of the
 airport's own jetway model, driven by a small WASM module.
 
+## Use AI to build it
+
+With an AI coding assistant, such as Claude Code or ChatGPT's Codex, and this repository as the example, you can have a
+**working mod in around 2 to 3 hours**. Doing it all by hand is almost impossible: it means editing binary airport
+files, adding animations to 3D models and writing a WASM module. All add-ons here were built with AI.
+
+[Build it with AI](docs/7-build-with-ai.md) has a prompt to start with, and what you still have to check yourself.
+
 ## Start here
 
 | I want to... | Read |
@@ -16,6 +24,7 @@ airport's own jetway model, driven by a small WASM module.
 | look up an L:var or command | [4. The module channel](docs/4-module-channel.md) |
 | make an installer and share it | [5. Release](docs/5-release.md) |
 | find out why something looks wrong | [6. Lessons and pitfalls](docs/6-lessons.md) |
+| build it with an AI assistant | [7. Build it with AI](docs/7-build-with-ai.md) |
 
 ## What is in here
 
@@ -35,9 +44,9 @@ airport's own jetway model, driven by a small WASM module.
 - Git for Windows, for `sh` (the module build scripts)
 - Windows' own .NET Framework 4 C# compiler, for the installer
 - the airport scenery you want to work on, with readable files (Marketplace packages are often encrypted)
+- an AI coding assistant, or good knowledge of Python, C++ and glTF
 
-You should be comfortable with Python and some C++. Adding an airport is not a matter of filling in a form: each
-scenery developer builds jetways a little differently.
+Adding an airport is not a matter of filling in a form: each scenery developer builds jetways a little differently.
 
 ## Rules for sharing
 
