@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSFS SDK project: YSSY Jetways (FlyTampa Sydney), code-driven jetways - personal use.
+     Open in Developer Mode: File > Open Project..., then Project Editor > Build All. -->
+<Project Version="2" Name="yssy-jetways" FolderName="Packages" MetadataFolderName="PackagesMetadata">
+    <OutputDirectory>.</OutputDirectory>
+    <TemporaryOutputDirectory>_PackageInt</TemporaryOutputDirectory>
+    <Packages>
+        <Package>PackageDefinitions\yssy-jetways-dev.xml</Package>
+    </Packages>
+</Project>

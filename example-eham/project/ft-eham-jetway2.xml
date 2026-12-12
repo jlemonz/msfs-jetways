@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSFS SDK project: FlyTampa EHAM code-driven second jetway (personal use).
+     Open in Developer Mode: File > Open Project..., then Project Editor > Build All. -->
+<Project Version="2" Name="ft-eham-jetway2" FolderName="Packages" MetadataFolderName="PackagesMetadata">
+    <OutputDirectory>.</OutputDirectory>
+    <TemporaryOutputDirectory>_PackageInt</TemporaryOutputDirectory>
+    <Packages>
+        <Package>PackageDefinitions\ft-eham-jetway2-f4.xml</Package>    </Packages>
+</Project>

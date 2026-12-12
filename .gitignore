@@ -1,0 +1,31 @@
+# built output
+build/
+dist/
+*.o
+*.wasm
+*.exe
+*.zip
+__pycache__/
+_PackageInt/
+Packages/
+PackagesMetadata/
+example-*/project/PackageSources/
+work/
+
+# scenery developers' files and anything generated from them: never in this repository
+*.bgl
+*.BGL
+*.gltf
+*.glb
+*.bin
+*.ktx2
+*.KTX2
+*.dds
+*.DDS
+*.orig
+stands.json
+statics.json
+singles.json
+doubles.json
+scan.json
+stands.h

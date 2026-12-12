@@ -1,0 +1,26 @@
+{
+  "stand": "F4",
+  "lvar_prefix": "FTJW2_F4_",
+  "source_model": "TypeA_granny",
+  "lat": 52.3120709,
+  "lon": 4.7626354,
+  "heading": 94.9,
+  "rest": {
+    "ROT": 50,
+    "TILT": 50,
+    "TILT_INV": 50,
+    "EXT2": 11.08,
+    "EXT3": 9.75,
+    "CAB": 50,
+    "LEG": 56.81,
+    "WHEEL_STEER": 50,
+    "WHEEL_ROLL": 50
+  },
+  "exclude": {
+    "what": "FlyTampa static jetway ft_eham_jetstatic_turn_masterminds at F4",
+    "lat": 52.3120709,
+    "lon": 4.7626354,
+    "half_size_m": 0.5,
+    "flags": 255
+  }
+}

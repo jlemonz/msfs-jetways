@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0b4a8f"/>
+  <!-- three jetways from one pier -->
+  <rect x="6" y="8" width="8" height="48" rx="2" fill="#dfe7f2"/>
+  <rect x="14" y="13" width="28" height="7" rx="1.5" fill="#ffffff"/>
+  <rect x="40" y="11" width="8" height="11" rx="2" fill="#ffffff"/>
+  <rect x="14" y="29" width="34" height="7" rx="1.5" fill="#ffffff"/>
+  <rect x="46" y="27" width="8" height="11" rx="2" fill="#ffffff"/>
+  <rect x="14" y="45" width="24" height="7" rx="1.5" fill="#e6edf7"/>
+  <rect x="36" y="43" width="8" height="11" rx="2" fill="#e6edf7"/>
+  <path d="M54 27 q5 5.5 0 11" stroke="#ffcc00" stroke-width="3" fill="none"/>
+</svg>
