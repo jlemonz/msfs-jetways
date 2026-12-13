@@ -25,6 +25,8 @@ work/
 *.orig
 stands.json
 statics.json
+static_poses.json
+zparking_jetways.json
 singles.json
 doubles.json
 scan.json

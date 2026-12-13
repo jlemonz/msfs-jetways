@@ -9,7 +9,7 @@ import sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BAD_EXT = {'.bgl', '.gltf', '.glb', '.bin', '.ktx2', '.dds', '.orig', '.wasm', '.exe', '.zip', '.o'}
-BAD_NAME = {'stands.json', 'statics.json', 'singles.json', 'doubles.json', 'scan.json', 'stands.h'}
+BAD_NAME = {'stands.json', 'statics.json', 'static_poses.json', 'zparking_jetways.json', 'singles.json', 'doubles.json', 'scan.json', 'stands.h'}
 PERSONAL = re.compile(r'[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)(?!<)\w|[\w.+-]+@[\w-]+\.(?:com|net|org|nl|de|io)\b')
 MAX_KB = 300
 

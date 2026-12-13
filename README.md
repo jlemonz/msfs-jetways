@@ -34,6 +34,7 @@ files, adding animations to 3D models and writing a WASM module. All add-ons her
 | `starter-module/` | a small WASM module that speaks the app's whole channel: the place to start your own |
 | `example-yssy/` | a complete, released add-on: YSSY Jetways for FlyTampa Sydney. **The guides follow this one** |
 | `example-cyyz/` | the same for FlyTampa Toronto: MSFS 2024 airport record, jetways placed as SimObjects |
+| `example-eddm/` | the same for sim-wings Munich: fixed second jetways, an A380 upper-deck jetway, and a parking mod |
 | `example-eham/` | the first airport, FlyTampa Amsterdam: older code, good for reading |
 | `tools/check_repo.py` | checks that no scenery files or personal paths are about to be shared |
 
@@ -62,4 +63,4 @@ jetway solution itself is not allowed. Please give credit in one line:
 "Moving jetways based on msfs-jetways by jlemonz." The full terms are in
 [LICENSE.md](LICENSE.md).
 
-Not affiliated with Microsoft, Asobo, FlyTampa or any other scenery developer.
+Not affiliated with Microsoft, Asobo, FlyTampa, sim-wings or any other scenery developer.

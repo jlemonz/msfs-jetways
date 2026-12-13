@@ -7,7 +7,8 @@ steps below. The file names here are the example's.
 |---|---|
 | MSFS 2020 airport record (`0x56`), or fixed jetways merged into a terminal model | `example-yssy/` |
 | MSFS 2024 airport record (`0x113`), or second jetways placed as SimObjects | `example-cyyz/` |
-| second jetways that are separate fixed library models | `example-yssy/`, plus `tools/find_doubles.py` from `example-eham/` |
+| second jetways that are separate fixed library models | `example-eddm/` |
+| a parking or layout mod that replaces the airport file | `example-eddm/` or `example-cyyz/` |
 
 Step 1 shows which kind you have.
 
@@ -37,7 +38,7 @@ Scenery developers do this in different ways. Look for all of them:
 |---|---|---|
 | a second sim jetway record on a sub-spot | EDDF | drive both as record jetways |
 | the jetway SimObject, placed as scenery | KSFO, CYYZ | change the title of that object, at the same length |
-| a fixed library model, placed | EHAM, EDDF | exclude it and place your copy there |
+| a fixed library model, placed | EHAM, EDDF, EDDM | exclude it and place your copy there |
 | part of a merged terminal model | KBOS, YSSY | hide its triangles in place and place your copy there |
 
 `tools/analysis/find_statics.py` searches the model libraries for likely names, and `static_jetways.py` shows how
