@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSFS SDK project: EDDF Jetways (Aerosoft Frankfurt), code-driven jetways - personal use.
+     Open in Developer Mode: File > Open Project..., then Project Editor > Build All. -->
+<Project Version="2" Name="eddf-jetways" FolderName="Packages" MetadataFolderName="PackagesMetadata">
+    <OutputDirectory>.</OutputDirectory>
+    <TemporaryOutputDirectory>_PackageInt</TemporaryOutputDirectory>
+    <Packages>
+        <Package>PackageDefinitions\eddf-jetways-dev.xml</Package>
+    </Packages>
+</Project>

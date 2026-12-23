@@ -1,7 +1,7 @@
 """Assemble the shareable release: dist/EDDM-Jetways (+ .zip). Port of the EDDF / EHAM release script.
 
 Only our own files go in: the WASM module (release build), the EFB app, the scenery placements (our jetways
-on the static jetways' spots and the exclusions), the jetway list and the installer (Setup.cs). No sim-wings
+on the static jetways' spots and the exclusions), the jetway list and the installer (script\\). No sim-wings
 files: the setup builds the jetways on the user's PC from their own sim-wings Munich installation.
 
 usage: python tools/release/make_release.py <simwings-airport-eddm-munich folder> [version]
@@ -36,8 +36,10 @@ run(py, '-I', os.path.join(tools, 'build_jetways.py'), vendor, os.path.join(tool
 run('sh', os.path.join(tools, 'wasm', 'build.sh'), 'release')
 
 dist = os.path.join(root, 'dist', 'EDDM-Jetways')
-if os.path.isdir(dist):
-    shutil.rmtree(dist)
+if os.path.isdir(dist):   # emptied, not removed: an Explorer window open on it would block that
+    for x in os.listdir(dist):
+        x = os.path.join(dist, x)
+        shutil.rmtree(x) if os.path.isdir(x) else os.remove(x)
 pkg = os.path.join(dist, 'package', NAME)
 setup = os.path.join(dist, 'setup')
 os.makedirs(os.path.join(pkg, 'modules'))
@@ -101,14 +103,11 @@ json.dump({
 # ---- setup data: the jetways to build and the records they replace
 shutil.copyfile(os.path.join(root, 'build', 'release.jetways.json'), os.path.join(setup, 'jetways.json'))
 
-# ---- the installer: Setup.cs compiled with the C# compiler that comes with Windows
-src = open(os.path.join(here, 'Setup.cs'), encoding='utf-8').read().replace('@VERSION@', version)
-gen = os.path.join(root, 'build', 'Setup.gen.cs')
-open(gen, 'w', encoding='utf-8').write(src)
-csc = os.path.join(os.environ['WINDIR'], 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
-run(csc, '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/win32manifest:' + os.path.join(here, 'Setup.manifest'),
-    '/win32icon:' + os.path.join(here, 'Setup.ico'),
-    '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/out:' + os.path.join(dist, 'EDDM-Jetways-Setup.exe'), gen, os.path.join(SHARED, 'installer', 'SharedEfb.cs'))
+# ---- the installer: readable scripts (Install.bat / Uninstall.bat start setup\install.ps1). Until 1.2.3 it was a
+# compiled program, which antivirus programs took for malware
+shutil.copyfile(os.path.join(here, 'script', 'install.ps1'), os.path.join(setup, 'install.ps1'))
+for bat in ('Install.bat', 'Uninstall.bat'):
+    shutil.copyfile(os.path.join(here, 'script', bat), os.path.join(dist, bat))
 for doc in ('README.md', 'HOW-IT-WORKS.md', 'CHANGELOG.md'):
     shutil.copyfile(os.path.join(here, doc), os.path.join(dist, doc))
 

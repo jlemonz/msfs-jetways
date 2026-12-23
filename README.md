@@ -25,6 +25,7 @@ files, adding animations to 3D models and writing a WASM module. All add-ons her
 | make an installer and share it | [5. Release](docs/5-release.md) |
 | find out why something looks wrong | [6. Lessons and pitfalls](docs/6-lessons.md) |
 | build it with an AI assistant | [7. Build it with AI](docs/7-build-with-ai.md) |
+| let GSX passengers walk through two or three jetways | [8. GSX boarding](docs/8-gsx-boarding.md) |
 
 ## What is in here
 
@@ -34,7 +35,8 @@ files, adding animations to 3D models and writing a WASM module. All add-ons her
 | `starter-module/` | a small WASM module that speaks the app's whole channel: the place to start your own |
 | `example-yssy/` | a complete, released add-on: YSSY Jetways for FlyTampa Sydney. **The guides follow this one** |
 | `example-cyyz/` | the same for FlyTampa Toronto: MSFS 2024 airport record, jetways placed as SimObjects |
-| `example-eddm/` | the same for sim-wings Munich: fixed second jetways, an A380 upper-deck jetway, and a parking mod |
+| `example-eddm/` | the same for sim-wings Munich: fixed second jetways, an A380 upper-deck jetway, a parking mod, **GSX boarding** and a **script installer** |
+| `example-eddf/` | the same for Aerosoft Frankfurt: MARS stands, raised upper-deck jetways, **GSX boarding** and a **script installer** with model patches |
 | `example-eham/` | the first airport, FlyTampa Amsterdam: older code, good for reading |
 | `tools/check_repo.py` | checks that no scenery files or personal paths are about to be shared |
 
@@ -43,7 +45,8 @@ files, adding animations to 3D models and writing a WASM module. All add-ons her
 - MSFS 2024 and its SDK (the scripts expect `C:\MSFS 2024 SDK`)
 - Python 3.14 or later (the model library reader uses its built-in zstd support)
 - Git for Windows, for `sh` (the module build scripts)
-- Windows' own .NET Framework 4 C# compiler, for the installer
+- Windows PowerShell 5.1 (part of Windows), for the installer
+- optional: Node.js, to test the GSX boarding without the sim
 - the airport scenery you want to work on, with readable files (Marketplace packages are often encrypted)
 - an AI coding assistant, or good knowledge of Python, C++ and glTF
 
@@ -63,4 +66,4 @@ jetway solution itself is not allowed. Please give credit in one line:
 "Moving jetways based on msfs-jetways by jlemonz." The full terms are in
 [LICENSE.md](LICENSE.md).
 
-Not affiliated with Microsoft, Asobo, FlyTampa, sim-wings or any other scenery developer.
+Not affiliated with Microsoft, Asobo, FlyTampa, sim-wings, Aerosoft, FSDreamTeam or any other scenery developer.

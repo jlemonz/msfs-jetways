@@ -19,6 +19,7 @@
 
 #include <MSFS/MSFS.h>
 #include <MSFS/Legacy/gauges.h>
+#include <MSFS/MSFS_CommBus.h>
 #include <SimConnect.h>
 #include <math.h>
 #include <stdarg.h>
@@ -80,10 +81,10 @@ static const double LEG_MIN = -6.0, LEG_MAX = 14.0;   // JW2_LEG range in model 
 // ------------------------------------------------------------------ helpers --
 static HANDLE g_sim = 0;
 static FILE *g_log = 0;
-static bool g_logOn = false;
+static bool g_logOn = false, g_quiet = false;   // g_quiet: no log lines (plans made only to answer GSX)
 static double g_tick = 0;
 static void logf_(const char *fmt, ...) {
-    if (!g_logOn) return;
+    if (!g_logOn || g_quiet) return;
     char buf[700];
     va_list ap;
     va_start(ap, fmt);
@@ -351,6 +352,19 @@ static int readDoors(const Ac &ac, Door *out, int maxN, bool verbose) {   // lef
         if ((t == (int)cfg("DOOR_TYPE") || t == (int)cfg("DOOR_TYPE2")) && lat_m < 0)
             out[k++] = {i, lon_m, lat_m, h, ae + fe * lon_m + re * lat_m, an + fn * lon_m + rn * lat_m, ph};
     }
+    // A "door" well inside the fuselage side is a cockpit window, not a door (from EHAM / EDDF: TFDi MD-11 points 5/6,
+    // type 2, 1.2 m from the centre line, ahead of L1 at 2.4 m).
+    {
+        double hw = 0;
+        for (int x = 0; x < k; x++) hw = fmax(hw, -out[x].lat_m);
+        for (int x = 0; x < k;) {
+            if (hw > 1.5 && -out[x].lat_m < 0.6 * hw) {
+                if (verbose) logf_("  point %d: %.1f m from the centre line (doors at %.1f m) - a window, ignored", out[x].idx, -out[x].lat_m, hw);
+                for (int y = x; y < k - 1; y++) out[y] = out[y + 1];
+                k--;
+            } else x++;
+        }
+    }
     return k;
 }
 
@@ -460,6 +474,11 @@ static void undock() {
 // (an upper-deck bridge passes over the main-deck one). Best: most jetways docked, then L1 served, then
 // the shortest total extension. A door chosen in the app is fixed for that jetway.
 struct Plan { int door[MAXJW]; };   // index into the candidate list, -1 = stays parked
+// GSX (see "GSX passengers"): g_forceK / g_forcePoint: that jetway goes to that interactive point (GSX's summon);
+// g_onlyK: start only that jetway; g_dry: plan only - the result in g_dryPoint / g_dryAlt, nothing moves.
+static int g_forceK = -1, g_forcePoint = -1, g_onlyK = -1;
+static bool g_dry = false;
+static int g_dryPoint[MAXJW], g_dryAlt[MAXJW];   // per jetway: the planned door's interactive point, a main-deck alternative (-1 = none)
 static bool segCross(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy) {
     auto side = [](double px, double py, double qx, double qy, double rx, double ry) { return (qx - px) * (ry - py) - (qy - py) * (rx - px); };
     return side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0;
@@ -470,8 +489,9 @@ static void dockJw(Jw **g_sj, int g_n, Jw *r1 = nullptr) {   // parameters named
     sortJw(g_sj, g_n);
     Door d[16];
     J = g_sj[0];
+    for (int k = 0; k < MAXJW; k++) g_dryPoint[k] = g_dryAlt[k] = -1;
     int n = readDoors(g_ac, d, 16, true);
-    if (!n) { logf_("dock: no left passenger doors found"); setA("MSG", 1); return; }
+    if (!n) { logf_("dock: no left passenger doors found"); if (!g_dry) setA("MSG", 1); return; }
     int order[16];
     for (int i = 0; i < n; i++) order[i] = i;
     for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (d[order[j]].lon_m > d[order[i]].lon_m) { int t = order[i]; order[i] = order[j]; order[j] = t; }
@@ -505,7 +525,7 @@ static void dockJw(Jw **g_sj, int g_n, Jw *r1 = nullptr) {   // parameters named
             if (d[order[l1 - 1]].lon_m - x.lon_m <= cfg("MAX_DOOR_GAP")) cand[nc++] = p;
             break;
         }
-    if (r1 && !g_ai) dockR1(r1, d, order, l1);
+    if (r1 && !g_ai && !g_dry && g_onlyK < 0) dockR1(r1, d, order, l1);
     bool upperOn = (!g_ai && getA("UPPER") >= 1) || g_n >= 3;
     for (int p = 1; p <= n && upperOn && nc < MAXJW; p++) if (d[order[p - 1]].h >= cfg("UPPER_DECK_H")) { cand[nc++] = p; break; }
     logf_("dock: %d doors, fuselage %.1f m wide; candidates:%s%s%s", n, 2 * halfW, nc > 0 ? " door" : " none",
@@ -523,7 +543,9 @@ static void dockJw(Jw **g_sj, int g_n, Jw *r1 = nullptr) {   // parameters named
         char nm[16];
         snprintf(nm, sizeof nm, "DOOR_SEL_%d", k + 1);
         int sel = g_ai ? 0 : (int)getA(nm);
+        if (k == g_forceK) { sel = -1; for (int p = 1; p <= n; p++) if (d[order[p - 1]].idx == g_forcePoint) sel = p; }   // GSX's door
         fixedPos[k] = (sel >= 1 && sel <= n) ? sel : 0;
+        if (k == g_forceK && !fixedPos[k]) { logf_("dock: GSX's door point %d is not a left passenger door", g_forcePoint); return; }
         Door dk[16];
         readDoors(g_ac, dk, 16, false);
         // positions in one frame (east/north of the first jetway's rotunda), for the crossing check:
@@ -584,14 +606,29 @@ static void dockJw(Jw **g_sj, int g_n, Jw *r1 = nullptr) {   // parameters named
         int score = cnt * 10000 + l1s * 1000 - crosses * 5000 - (int)(sumExt * 10);
         if (score > bestScore) { bestScore = score; for (int k = 0; k < g_n; k++) best[k] = posOf[k]; }
     }
-    if (bestScore <= -1000000) { logf_("dock: no jetway reaches a door"); setA("MSG", 3); return; }
+    if (bestScore <= -1000000) { logf_("dock: no jetway reaches a door"); if (!g_dry) setA("MSG", 3); return; }
+    if (g_dry) {
+        for (int k = 0; k < g_n; k++) {
+            if (best[k]) g_dryPoint[k] = d[order[best[k] - 1]].idx;
+            // upper deck planned: also offer a main-deck door this jetway reaches that no other jetway takes (GSX sends
+            // a jetway only to an exit in the aircraft's gsx.cfg; many A380 / 747 profiles have no upper-deck exit - EHAM)
+            if (best[k] && d[order[best[k] - 1]].h >= cfg("UPPER_DECK_H"))
+                for (int c = 0; c < nc && g_dryAlt[k] < 0; c++) {
+                    bool taken = false;
+                    for (int m = 0; m < g_n; m++) if (best[m] == cand[c]) taken = true;
+                    if (!taken && ok[k][c] && d[order[cand[c] - 1]].h < cfg("UPPER_DECK_H")) g_dryAlt[k] = d[order[cand[c] - 1]].idx;
+                }
+        }
+        return;
+    }
     for (int k = 0; k < g_n; k++) {
+        if (g_onlyK >= 0 && k != g_onlyK) continue;
         J = g_sj[k];
         if (J->docked || (J->seq.active && J->seq.out)) { logf_("dock: jetway %s is already docked or docking", J->d->id); continue; }
         if (!best[k]) { logf_("dock: jetway %d (%s) stays parked", k + 1, J->d->id); continue; }
         Door dk[16];
         readDoors(g_ac, dk, 16, false);
-        logf_("dock: jetway %d (%s) -> door %d%s", k + 1, J->d->id, best[k], fixedPos[k] ? " (chosen in the app)" : "");
+        logf_("dock: jetway %d (%s) -> door %d%s", k + 1, J->d->id, best[k], fixedPos[k] ? (k == g_forceK ? " (GSX's choice)" : " (chosen in the app)") : "");
         J->frontPoint = dk[order[0]].idx;
         beginDock(dk[order[best[k] - 1]], best[k]);
     }
@@ -783,7 +820,7 @@ static void parkWhereNeeded() {
 // EDDM's parking spots as the sim has them. The aircraft is at one of our stands when the parking spot
 // nearest to it has that stand's number and lies within 80 m of the stand's first jetway (MARS sub-spots
 // such as D4A / D4B belong to stand D4). Without parking data: nearest stand within NEAR_M.
-enum { DEF_AC = 1, REQ_AC = 1, DEF_OBJ = 2, REQ_OBJ = 2, DEF_AI = 3, REQ_AI = 3, DEF_FAC = 4, REQ_FAC = 4,
+enum { DEF_AC = 1, REQ_AC = 1, DEF_OBJ = 2, REQ_OBJ = 2, DEF_AI = 3, REQ_AI = 3, DEF_FAC = 4, REQ_FAC = 4, DEF_PAX = 5, REQ_PAX = 5,
        EV_SIMSTART = 10, EV_TOGGLE = 11, GROUP_KEYS = 1 };
 enum { MAX_PARK = 800 };
 struct ParkSpot { double lat, lon; float r; int num, stand, code, jwStand; bool foreign; };
@@ -1053,12 +1090,15 @@ static bool g_arrived = false, g_hasMoved = false;
 static int g_gsxPrevB = 0, g_gsxPrevD = 0, g_gsxPrevDep = 0, g_prevBeacon = -1;
 static volatile int g_toggleReq = 0;   // TOGGLE_JETWAY seen (key handler and SimConnect event)
 static double g_lastToggle = -100;
+static double g_busAsked = -1e9, g_busSummon = -1e9, g_gsxDockAt = -1;   // GSX talks to us on the CommBus (see "GSX passengers")
+static bool gsxTalks() { return g_tick - g_busAsked < 1800; }
 // GSX's jetway button and the sim's jetway key send TOGGLE_JETWAY. GSX always sees the sim jetway at rest
 // (the model is ours), so its command nearly always means "connect" - it sends it again when boarding starts.
 // Only retract when jetways are docked and no GSX boarding / deboarding is going on.
 static void handleToggle(const char *src) {
     if (g_tick - g_lastToggle < 5) return;
     g_lastToggle = g_tick;
+    if (g_tick - g_busSummon < 15) { logf_("%s: ignored, GSX operates the jetways itself", src); return; }   // as EHAM / EDDF
     int b = (int)calc("(L:FSDT_GSX_BOARDING_STATE, number)"), d = (int)calc("(L:FSDT_GSX_DEBOARDING_STATE, number)");
     bool paxBusy = b == 4 || b == 5 || d == 4 || d == 5;
     if (anyDocked() && !paxBusy) { logf_("%s: jetway request with jetways docked - retracting", src); undockAll(); }
@@ -1080,8 +1120,16 @@ static void autoDock() {
     if (cfg("AUTO") >= 1) {
         const char *why = nullptr;
         if (settled && !g_arrived && g_tick - g_arriveSince >= cfg("ARRIVE_DELAY_S")) { g_arrived = true; why = "parked with engines off"; }
-        if ((b == 4 || b == 5) && !(g_gsxPrevB == 4 || g_gsxPrevB == 5)) why = "GSX boarding";
-        if ((d == 4 || d == 5) && !(g_gsxPrevD == 4 || g_gsxPrevD == 5)) why = "GSX deboarding";
+        const char *pax = nullptr;
+        if ((b == 4 || b == 5) && !(g_gsxPrevB == 4 || g_gsxPrevB == 5)) pax = "GSX boarding";
+        if ((d == 4 || d == 5) && !(g_gsxPrevD == 4 || g_gsxPrevD == 5)) pax = "GSX deboarding";
+        // a GSX that talks to us (busJetways) sends the jetways itself, with its passengers: dock only if it has not after 20 s
+        if (pax && gsxTalks()) { if (!anyDocked()) g_gsxDockAt = g_tick + 20; }
+        else if (pax) why = pax;
+        if (g_gsxDockAt > 0 && g_tick >= g_gsxDockAt) {
+            g_gsxDockAt = -1;
+            if (b == 4 || b == 5 || d == 4 || d == 5) why = "GSX boarding / deboarding, and GSX did not send the jetways";
+        }
         if (why && gs < 0.5 && !anyDocked()) { logf_("auto: %s - docking", why); dockAll(); }
     }
     const char *out = nullptr;
@@ -1090,6 +1138,255 @@ static void autoDock() {
     if (gs > 2) out = "aircraft moving";
     if (out && anyDocked()) { logf_("%s - retracting", out); undockAll(); }
     g_gsxPrevB = b; g_gsxPrevD = d; g_gsxPrevDep = dep; g_prevBeacon = beacon;
+}
+
+// --------------------------------------------------------- GSX passengers --
+// GSX 4.1+ walks its passengers through jetways that answer on the sim's CommBus with the jetway interface
+// iniBuilds introduced (the same messages as in EHAM 2.0's module, jw2.cpp; written from the message contents
+// in GSX's own log, not from anyone's code; ported from EDDF Jetways 2.x, asjw.cpp):
+//   GSX asks JetwayVersionNumberRequest, AircraftDoorCountRequest and JetwayDataRequest; we answer with
+//   JetwayVersionNumber, DoorDataResponse and JetwayDataResponse (the jetways at the user's stand only, index =
+//   app order: front to back). JetwaySummonRequest {"jetway_index","target_index"} docks that jetway to that
+//   interactive point; for a docked jetway it means "go back". Every step is reported with JetwayAnimUpdate
+//   (0 parked, 1-5 moving, 6 docked). A docked jetway's "path" is the line the passengers walk, in the
+//   aircraft's own frame, feet: x right, y up, z forward, from the rotunda to the door. GSX moves the whole path
+//   so it ends at the exit height in the aircraft's gsx.cfg: only the heights along the way matter.
+//   GSX only asks while L:INI_JETWAYS_ENABLED is 1.
+static const char *GSX_IF_VERSION = "1.0.5";   // the interface version GSX knows as supported
+static char g_bus[6000];
+static int g_busLen = 0;
+static int g_busStage[MAXJW] = {-1, -1, -1};
+static void busPut(const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(g_bus + g_busLen, sizeof g_bus - g_busLen, fmt, ap);
+    va_end(ap);
+    if (n > 0) g_busLen += n;
+    if (g_busLen >= (int)sizeof g_bus) g_busLen = sizeof g_bus - 1;
+}
+static void busCall(const char *event, const char *text) {
+    if (!fsCommBusCall(event, text, (unsigned)strlen(text), FsCommBusBroadcast_Default)) logf_("GSX: sending %s failed", event);
+}
+static int busStageOf(const Jw &j) {
+    if (j.seq.active) return j.seq.out ? 1 + j.seq.phase : 6 - j.seq.phase;   // out 2, 3, 4; back 5, 4, 3, 2
+    return j.docked ? (j.hoodAt < 0 ? 6 : 5) : 0;
+}
+// The rotunda's floor below the tilt pivot (m): sim-wings' jetways have the pivot at floor height (h1 5.17 m; the
+// GSX profile's floor for them is 5.22 m).
+static double floorBelowPivot(const Jw &) { return 0.0; }
+// The way the passengers walk: from the rotunda through the tunnel to the cab and out to the door point itself.
+// The floor runs straight from the rotunda's floor up (or down) to the door sill, where the cab meets it.
+// g_paxUp: the passengers' way this much higher (m). GSX places them by the aircraft's height above the ground, which
+// is not measured at the same point for every aircraft, so they can walk a little in (or above) the floor. While
+// they walk in a docked tunnel their real height is compared with the floor, and the way is corrected (as at EHAM).
+static double g_paxUp = 0;
+struct PaxLine { double tun, total, f0, f1, p0, L, tilt; };   // the tunnel as docked; floors above the ground
+static PaxLine paxLine(const Jw &j) {
+    const Geom &g = j.d->g;
+    Jw *keep = J;
+    J = (Jw *)&j;
+    const Pose &p = j.seq.goal;   // docked: the pose it was sent to
+    double tun = (tunnelAtRest() - (p.rot - 50) * 3.6 * cfg("ROT_SIGN")) * D2R, tilt = (p.tilt - 50) / 50 * 15 * D2R;
+    double L = g.pivX + extM2(p.ext2) + extM3(p.ext3);   // tilt pivot to cab pivot
+    J = keep;
+    double noseUp = -aVar("PLANE PITCH DEGREES", -1, "degrees");
+    double dy = aVar("INTERACTIVE POINT POSY", j.hoodPoint, "feet"), dz = aVar("INTERACTIVE POINT POSZ", j.hoodPoint, "feet");
+    return {tun, g.p0 + L * cos(tilt) + g.cabFwd, g.h1 - floorBelowPivot(j), g_ac.agl + dy * FT + dz * FT * sin(noseUp * D2R), g.p0, L, tilt};
+}
+static double paxFloor(const PaxLine &t, double s) { return t.f0 + (t.f1 - t.f0) * clamp(s / t.total, 0, 1); }
+static void busPath(const Jw &j) {
+    PaxLine t = paxLine(j);
+    double tun = t.tun, tilt = t.tilt, L = t.L;
+    const Geom &g = j.d->g;
+    double jn = (j.lat - g_ac.lat) * 111320.0, je = (j.lon - g_ac.lon) * 111320.0 * cos(j.lat * D2R);
+    double fe = sin(g_ac.hdg * D2R), fn = cos(g_ac.hdg * D2R);
+    double noseUp = -aVar("PLANE PITCH DEGREES", -1, "degrees");
+    double dx = aVar("INTERACTIVE POINT POSX", j.hoodPoint, "feet"), dy = aVar("INTERACTIVE POINT POSY", j.hoodPoint, "feet");
+    double dz = aVar("INTERACTIVE POINT POSZ", j.hoodPoint, "feet");
+    double up0 = g_paxUp - g_ac.agl - dz * FT * sin(noseUp * D2R);   // height above the ground -> the aircraft's frame
+    double f0 = t.f0;
+    auto node = [&](double s, double side, double floor) {   // s metres along the tunnel from the rotunda, side: to its right
+        double e = sin(tun) * s + cos(tun) * side, n = cos(tun) * s - sin(tun) * side;
+        double E = je + e, N = jn + n;
+        busPut("{\"x\":%.4f,\"y\":%.4f,\"z\":%.4f},", (E * fn - N * fe) / FT, (floor + up0) / FT, (E * fe + N * fn) / FT);
+    };
+    auto floorAt = [&](double s) { return paxFloor(t, s); };
+    node(0, 0, f0);
+    const double at[3] = {g.p0 + 0.7, g.p0 + L * cos(tilt) / 2, g.p0 + (L - 0.3) * cos(tilt)};
+    for (double a : at) node(a, 0, floorAt(a));
+    busPut("{\"x\":%.4f,\"y\":%.4f,\"z\":%.4f}", dx, dy, dz);
+}
+static void busJetways() {
+    Jw *keep = J;
+    bool qWas = g_quiet;
+    g_quiet = true;
+    int planPt[MAXJW], planAlt[MAXJW];
+    for (int k = 0; k < MAXJW; k++) planPt[k] = planAlt[k] = -1;
+    if (g_stand >= 0 && g_n && !busy(g_sj, g_n)) {   // what we would do ourselves now
+        g_dry = true; dockJw(g_sj, g_n); g_dry = false;
+        for (int k = 0; k < g_n; k++) { planPt[k] = g_dryPoint[k]; planAlt[k] = g_dryAlt[k]; }
+    } else if (g_stand >= 0 && g_n) {   // some are out: plan the parked ones with those left alone
+        g_dry = true; dockJw(g_sj, g_n); g_dry = false;
+        for (int k = 0; k < g_n; k++) { planPt[k] = g_dryPoint[k]; planAlt[k] = g_dryAlt[k]; }
+        for (int k = 0; k < g_n; k++) for (int m = 0; m < g_n; m++)
+            if (m != k && (g_sj[m]->docked || (g_sj[m]->seq.active && g_sj[m]->seq.out)) && planPt[k] == g_sj[m]->hoodPoint) planPt[k] = -1;
+    }
+    g_busLen = 0;
+    busPut("{\"jetway_data\":[");
+    for (int k = 0; g_stand >= 0 && k < g_n; k++) {
+        Jw &j = *g_sj[k];
+        J = &j;
+        Door d[16];
+        int n = readDoors(g_ac, d, 16, false), stage = busStageOf(j);
+        bool out = j.docked || (j.seq.active && j.seq.out);
+        int door = out ? j.hoodPoint : planPt[k], alt = out ? -1 : planAlt[k];
+        if (!out && door < 0) { door = alt; alt = -1; }
+        int near = -1;
+        double best = 1e9;
+        for (int i = 0; i < n; i++) if (hypot(d[i].e, d[i].n) < best) { best = hypot(d[i].e, d[i].n); near = d[i].idx; }
+        for (int i = 0; i < n; i++) if (d[i].idx == door) { best = hypot(d[i].e, d[i].n); near = door; }
+        busPut("%s{\"index\":%d,\"nearest_door_idx\":%d,\"is_default_jetway\":false,\"anim_stage\":%d,\"connected_door_interactive_point\":%d,"
+               "\"nearest_door_dist_ft\":%.3f,\"path\":[", k ? "," : "", k, near, stage, out ? door : -1, near < 0 ? 0.0 : best / FT);
+        if (stage == 6) busPath(j);
+        busPut("],\"reachable_door_idxs\":[");
+        if (door >= 0) busPut("%d", door);
+        if (alt >= 0) busPut(",%d", alt);
+        busPut("]}");
+    }
+    busPut("]}");
+    g_quiet = qWas;
+    J = keep;
+    busCall("JetwayDataResponse", g_bus);
+    static unsigned s_prev = 0;
+    unsigned h = 0;
+    for (const char *c = g_bus; *c; c++) h = h * 31 + (unsigned char)*c;
+    if (h != s_prev) for (int i = 0; i < g_busLen; i += 500) logf_("GSX: %s%.500s", i ? "    " : "jetways ", g_bus + i);
+    s_prev = h;
+}
+static void busDoors() {
+    g_busLen = 0;
+    busPut("{\"door_data\":[");
+    bool first = true;
+    for (int i = 0; i < 16; i++) {
+        double x = aVar("INTERACTIVE POINT POSX", i, "feet"), y = aVar("INTERACTIVE POINT POSY", i, "feet"), z = aVar("INTERACTIVE POINT POSZ", i, "feet");
+        if (x == 0 && y == 0 && z == 0) continue;
+        busPut("%s{\"interactive_point\":%d,\"type\":%d,\"open_pct\":%.4f,\"pos_x\":%.4f,\"pos_y\":%.4f,\"pos_z\":%.4f,\"p\":0.0,\"b\":0.0,\"h\":%.1f}",
+               first ? "" : ",", i, (int)aVar("INTERACTIVE POINT TYPE", i, "number"), aVar("INTERACTIVE POINT OPEN", i, "percent over 100"), x, y, z,
+               aVar("INTERACTIVE POINT HEADING", i, "degrees"));
+        first = false;
+    }
+    busPut("]}");
+    busCall("DoorDataResponse", g_bus);
+}
+static void busStages() {   // tell GSX about every step a jetway made
+    for (int k = 0; k < MAXJW; k++) {
+        int st = g_stand >= 0 && k < g_n ? busStageOf(*g_sj[k]) : -1;
+        if (st == g_busStage[k]) continue;
+        bool first = g_busStage[k] < 0;
+        g_busStage[k] = st;
+        if (st < 0 || (first && st == 0)) continue;
+        char t[64];
+        snprintf(t, sizeof t, "{\"jetway_index\":%d,\"anim_stage\":%d}", k, st);
+        busCall("JetwayAnimUpdate", t);
+    }
+}
+static bool busNumber(const char *buf, const char *key, int &v) {   // "key": 12
+    const char *p = strstr(buf, key);
+    if (!p || !(p = strchr(p, ':'))) return false;
+    return sscanf(p + 1, " %d", &v) == 1;
+}
+static void onBusAsk(const char *, unsigned, void *what) {
+    g_busAsked = g_tick;
+    switch ((int)(size_t)what) {
+    case 0: busCall("JetwayVersionNumber", GSX_IF_VERSION); break;
+    case 1: busDoors(); break;
+    case 2: busJetways(); break;
+    }
+}
+static void onBusSummon(const char *buf, unsigned size, void *) {
+    char t[200];
+    unsigned n = buf && size < sizeof t ? size : (buf ? sizeof t - 1 : 0);
+    if (n) memcpy(t, buf, n);
+    t[n] = 0;
+    int k = -1, door = -1;
+    if (!busNumber(t, "\"jetway_index\"", k) || k < 0 || g_stand < 0 || k >= g_n) { logf_("GSX: request not for us: %s", t); return; }
+    busNumber(t, "\"target_index\"", door);
+    g_busAsked = g_busSummon = g_tick;
+    g_gsxDockAt = -1;
+    Jw *keep = J;
+    J = g_sj[k];
+    logf_("GSX: jetway %s asked to door point %d (now %s)", J->d->id, door, J->seq.active ? "moving" : J->docked ? "docked" : "parked");
+    if (J->seq.active || (J->docked && J->hoodAt >= 0)) logf_("GSX: it is moving - request ignored");   // e.g. we already started it ourselves
+    else if (J->docked) undock();
+    else {
+        Jw *me = J;
+        g_forceK = k; g_forcePoint = door; g_onlyK = k;
+        dockJw(g_sj, g_n);
+        g_forceK = g_forcePoint = g_onlyK = -1;
+        if (!me->docked) {   // out of reach, or that door is taken
+            char m[160];
+            snprintf(m, sizeof m, "{\"level\":\"error\",\"message\":\"{jetway} cannot dock to {door}\",\"meta\":{\"jetway_index\":%d,\"target_index\":%d}}", k, door);
+            busCall("JetwayNotification", m);
+        }
+    }
+    J = keep;
+    busStages();
+}
+static void busInit() {
+    bool ok = fsCommBusRegister("JetwayVersionNumberRequest", onBusAsk, (void *)0);
+    ok = fsCommBusRegister("AircraftDoorCountRequest", onBusAsk, (void *)1) && ok;
+    ok = fsCommBusRegister("JetwayDataRequest", onBusAsk, (void *)2) && ok;
+    ok = fsCommBusRegister("JetwaySummonRequest", onBusSummon, nullptr) && ok;
+    if (!ok) logf_("GSX: could not register for the jetway messages - GSX boards without visible passengers");
+}
+// Every second, near EDDM: the L:vars by which GSX finds us (something resets them now and then - EHAM).
+// Switched off once when the aircraft leaves, so an airport with its own system (KORD, LOWW) is not disturbed.
+// GSX's passengers in our docked tunnels: their height above the ground against the floor there
+enum { PAX_MAX = 24 };
+static double g_paxDiff[PAX_MAX];
+static int g_paxN = 0;
+static bool g_paxDone = false;
+static void onPax(const SIMCONNECT_RECV_SIMOBJECT_DATA_BYTYPE *d) {
+    struct P { char title[256]; double lat, lon, agl; };
+    const P *o = (const P *)&d->dwData;
+    if (!d->dwoutof || g_paxDone || g_paxN >= PAX_MAX || strncmp(o->title, "FSDT_Passenger", 14)) return;
+    for (int k = 0; g_stand >= 0 && k < g_n; k++) {
+        const Jw &j = *g_sj[k];
+        if (busStageOf(j) != 6 || j.hoodPoint < 0) continue;
+        PaxLine t = paxLine(j);
+        double e = (o->lon - j.lon) * 111320.0 * cos(j.lat * D2R), n = (o->lat - j.lat) * 111320.0;
+        double s = e * sin(t.tun) + n * cos(t.tun), side = e * cos(t.tun) - n * sin(t.tun);
+        double diff = o->agl - paxFloor(t, s);
+        if (s > t.p0 + 1 && s < t.total - 2 && fabs(side) < 0.8 && fabs(diff) < 1.5) { g_paxDiff[g_paxN++] = diff; return; }
+    }
+}
+static void busPaxHeight() {
+    static double s_asked = -100;
+    bool docked = false;
+    for (int k = 0; g_stand >= 0 && k < g_n; k++) if (busStageOf(*g_sj[k]) == 6) docked = true;
+    if (!docked) { g_paxDone = false; g_paxN = 0; return; }
+    int b = (int)calc("(L:FSDT_GSX_BOARDING_STATE, number)"), d = (int)calc("(L:FSDT_GSX_DEBOARDING_STATE, number)");
+    if (g_paxDone || !(b == 4 || b == 5 || d == 4 || d == 5)) return;
+    if (g_paxN >= 6) {
+        double *v = g_paxDiff;
+        for (int i = 1; i < g_paxN; i++) for (int m = i; m > 0 && v[m] < v[m - 1]; m--) { double x = v[m]; v[m] = v[m - 1]; v[m - 1] = x; }
+        double diff = v[g_paxN / 2];
+        g_paxDone = true;
+        logf_("GSX: passengers walk %.2f m above the floor (%d seen)%s", diff, g_paxN, fabs(diff) < 0.03 ? "" : " - way corrected");
+        if (fabs(diff) >= 0.03) { g_paxUp = fmax(-1.5, fmin(1.5, g_paxUp - diff)); busJetways(); }
+        return;
+    }
+    if (g_tick - s_asked >= 3) { s_asked = g_tick; SimConnect_RequestDataOnSimObjectType(g_sim, REQ_PAX, DEF_PAX, 120, SIMCONNECT_SIMOBJECT_TYPE_ALL); }
+}
+static void busTick(bool inRange) {
+    static bool s_on = false;
+    if (!inRange) { if (s_on) { setLP("INI_", "JETWAYS_ENABLED", 0); setLP("INI_", "JETWAYS_READY", 0); setLP("INI_", "JETWAYS_READY_STATE", 0); s_on = false; } return; }
+    double ready = g_stand >= 0 && g_n ? 3 : 0;   // 3 = the jetways at the stand are known
+    if (calc("(L:INI_JETWAYS_ENABLED, number)") != 1) { setLP("INI_", "JETWAYS_ENABLED", 1); if (s_on) logf_("GSX: L:INI_JETWAYS_ENABLED was reset - set again"); }
+    if (calc("(L:INI_JETWAYS_READY_STATE, number)") != ready) { setLP("INI_", "JETWAYS_READY_STATE", ready); setLP("INI_", "JETWAYS_READY", ready > 0); }
+    s_on = true;
+    busStages();
+    busPaxHeight();
 }
 
 // ------------------------------------------------------------------- commands --
@@ -1259,7 +1556,7 @@ static void tick() {
             for (int k = 0; k < g_n; k++) { J = g_sj[k]; if (J->docked || J->seq.active) undock(); }
             if (r1Busy()) { J = g_r1; undock(); }
         }
-        g_stand = best; g_n = 0; if (best < 0) g_r1 = nullptr;
+        g_stand = best; g_n = 0; g_gsxDockAt = -1; if (best < 0) g_r1 = nullptr;
         if (best >= 0) selectStand(best);
         setA("STAND", best >= 0 ? standCode(STANDS[best].name) : 0);
     }
@@ -1298,6 +1595,7 @@ static void tick() {
         Jw *r1 = r1For(g_stand);
         if (r1 != g_r1) { logf_("R1 jetway %s: %s", JWS[STANDS[g_stand].r1].id, r1 ? "now seen in the sim - available" : "no longer available"); g_r1 = r1; }
     }
+    busTick(inRange);
     setA("R1", g_r1 ? 1 : 0);   // the app's R1 row: this stand has a right-side jetway for an A380
     setA("STATE_R1", g_r1 && g_r1->right ? jwState(*g_r1) : (g_r1 ? 1 : 0));
     if (g_stand < 0) {
@@ -1336,7 +1634,7 @@ static void CALLBACK dispatch(SIMCONNECT_RECV *data, DWORD, void *) {
         if (obj->dwRequestID == REQ_AC) { g_ac = *(Ac *)&obj->dwData; g_ac.agl *= FT; tick(); }
     } else if (data->dwID == SIMCONNECT_RECV_ID_EVENT && ((SIMCONNECT_RECV_EVENT *)data)->uEventID == EV_SIMSTART) {
         logf_("flight (re)started");
-        parkAll("flight (re)started"); g_reparkAt = g_tick + 5; aiReset();
+        parkAll("flight (re)started"); g_reparkAt = g_tick + 5; aiReset(); g_paxUp = 0;
         registerToggle();
     } else if (data->dwID == SIMCONNECT_RECV_ID_EVENT && ((SIMCONNECT_RECV_EVENT *)data)->uEventID == EV_TOGGLE) {
         g_toggleReq++;
@@ -1346,6 +1644,7 @@ static void CALLBACK dispatch(SIMCONNECT_RECV *data, DWORD, void *) {
         auto *obj = (SIMCONNECT_RECV_SIMOBJECT_DATA_BYTYPE *)data;
         if (obj->dwRequestID == REQ_OBJ) onObject(obj);
         else if (obj->dwRequestID == REQ_AI) onAi(obj);
+        else if (obj->dwRequestID == REQ_PAX) onPax(obj);
     } else if (data->dwID == SIMCONNECT_RECV_ID_FACILITY_DATA) {
         onFacility((const SIMCONNECT_RECV_FACILITY_DATA *)data);
     } else if (data->dwID == SIMCONNECT_RECV_ID_FACILITY_DATA_END) {
@@ -1361,6 +1660,10 @@ extern "C" MSFS_CALLBACK void module_init(void) {
     SimConnect_AddToDataDefinition(g_sim, DEF_AC, "PLANE LONGITUDE", "degrees");
     SimConnect_AddToDataDefinition(g_sim, DEF_AC, "PLANE HEADING DEGREES TRUE", "degrees");
     SimConnect_AddToDataDefinition(g_sim, DEF_AC, "PLANE ALT ABOVE GROUND", "feet");
+    SimConnect_AddToDataDefinition(g_sim, DEF_PAX, "TITLE", nullptr, SIMCONNECT_DATATYPE_STRING256);
+    SimConnect_AddToDataDefinition(g_sim, DEF_PAX, "PLANE LATITUDE", "degrees");
+    SimConnect_AddToDataDefinition(g_sim, DEF_PAX, "PLANE LONGITUDE", "degrees");
+    SimConnect_AddToDataDefinition(g_sim, DEF_PAX, "PLANE ALT ABOVE GROUND", "meters");
     SimConnect_RequestDataOnSimObject(g_sim, REQ_AC, DEF_AC, SIMCONNECT_OBJECT_ID_USER, SIMCONNECT_PERIOD_SECOND);
     SimConnect_SubscribeToSystemEvent(g_sim, EV_SIMSTART, "SimStart");
     SimConnect_MapClientEventToSimEvent(g_sim, EV_TOGGLE, "TOGGLE_JETWAY");   // listen only, not masked
@@ -1407,6 +1710,7 @@ extern "C" MSFS_CALLBACK void module_init(void) {
     FILE *f = fopen("\\work\\cmd.txt", "r");   // ignore commands left over from an earlier session
     if (f) { char l[64]; if (fgets(l, sizeof l, f)) sscanf(l, "seq %ld", &g_cmdSeq); fclose(f); }
     SimConnect_CallDispatch(g_sim, dispatch, nullptr);
+    busInit();
     loadSaved();
     for (auto &x : SETTINGS) setA(x.name, x.v);
     setA("ALIVE", 1);
@@ -1415,6 +1719,7 @@ extern "C" MSFS_CALLBACK void module_init(void) {
 
 extern "C" MSFS_CALLBACK void module_deinit(void) {
     unregister_key_event_handler_EX1(onKey, nullptr);
+    fsCommBusUnregisterAll();
     if (g_sim) SimConnect_Close(g_sim);
     if (g_log) fclose(g_log);
 }

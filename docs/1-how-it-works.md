@@ -23,6 +23,8 @@ Every jetway at the stand becomes a **code-driven copy** of the scenery's own an
 3. **The original jetways.** The sim jetway record is pointed at an **invisible object**. The sim and GSX still see a
    jetway at the stand, and the copy stands on the same spot. Fixed extra jetways are hidden or replaced.
 4. **The EFB app.** One app for all airports. It talks to each module through that module's own L:vars.
+5. **GSX.** The module tells GSX which jetway reaches which door, so passengers walk through all of them. See
+   [GSX boarding](8-gsx-boarding.md).
 
 ## Names
 

@@ -1,5 +1,43 @@
 # EDDM Jetways: changelog
 
+## 2.0.1
+
+- **Fixed: the installer stopped with "Unexpected jetway record in the airport file".** It took any add-on with
+  sim-wings' jetway models for an EDDM airport patch, also when that add-on is another airport (reported with
+  "t4-kuwait"). It now looks where the jetways stand, and leaves other airports alone.
+- **Another add-on's file never stops the install any more.** A jetway in it that the installer doesn't know is left as
+  it is; a file it can't read is skipped with a warning. The details are in the log.
+- The jetways are the same as in 2.0.0. If 2.0.0 installed without an error, you don't need this update.
+
+## 2.0.0 ("Version 2")
+
+- **Fixed: one jetway too many at the double stands with newer zparking versions.** zparking 0.5.4 and 0.5.6 move
+  several jetways a few metres, so the installer no longer recognised them and they stayed next to ours. It now
+  takes them out when they stand within 8 m of one of ours; where zparking moved one of our jetways, ours moves
+  with it. The jetways A103, A104, A106, A107 and B105 (third jetways, zparking's own design) are left alone.
+- **Static jetways from other add-ons are hidden too:** any Community package that places sim-wings' jetway models
+  (zparking 0.5.6 does at 201 and 250) gets them hidden where they stand on our jetways. Nothing in that package is
+  changed. Install again after you update zparking or another EDDM add-on.
+- **201:** zparking 0.5.6 moves the second jetway 4.6 m so that it meets its column; ours now goes there too.
+- **New: GSX walking passengers (GSX 4.1 or newer).** GSX's passengers now walk through the jetways to the door, on
+  boarding and deboarding. GSX picks the doors; the jetways wait for GSX when it is running, and dock by themselves
+  when it isn't. Your GSX profile's own walks through the terminal (as in zparking's) are kept; where it has
+  none, they start inside the terminal behind the jetway (at stands with more jetways: behind all of them,
+  coming out through a waypoint, as zparking's walks do). The
+  jetways watch the passengers walk and keep them on the floor, whatever aircraft you fly.
+- **MD-11:** a cockpit window is no longer taken for a door.
+- **AI 787-10:** the second jetway goes to the estimated second door, as at EDDF.
+
+## 1.2.4
+
+- **New installer without an exe: double-click `Install.bat`.** Antivirus programs took the old installer program for
+  malware. It is now a readable script that uses only what comes with Windows. The jetways are the same as in 1.2.3.
+- **New: prepare it on the Desktop** (choice 2). Your Community folder isn't changed; you get a folder with only the new
+  and changed files and copy it into Community yourself. The originals are in it too, to undo it.
+- **Safer:** everything is built before any of your files is changed. If installing fails, your original files are put
+  back. Every error says what to do, also when Windows keeps the scenery folder locked ("could not be encrypted").
+- Changes you made to your GSX EDDM profile after installing are kept when you install again.
+
 ## 1.2.3
 
 - **Installer:** it now carries its own name, version, publisher and icon. Nothing else changed; the jetways are the

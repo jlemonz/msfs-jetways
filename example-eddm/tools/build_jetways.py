@@ -604,7 +604,7 @@ if 'SINGLES' in W and os.path.isfile(ZPARKING):
         report.append('  %-6s %-8s %-22s -> %s (zparking %s)' % (j['id'], j['kind'], j['model'], j['title'], z['gate']))
         c_stands.append(({'name': z['gate'], 'multi': False, 'zparking': True, 'jetways': [j]}, first, 1, j))
 json.dump(scene, open(build.rstrip('/\\') + '.scene.json', 'w'), indent=1)
-# for the installer (tools/release/Setup.cs): what to build and which sim jetway record each one replaces
+# for the installer (tools/release/script/install.ps1): what to build and which sim jetway record each one replaces
 setup_list = []
 for st, first, n, rec in c_stands:
     for j, g, rest, sp in c_jw[first:first + n]:
@@ -614,7 +614,8 @@ for st, first, n, rec in c_stands:
                            'kind': j['kind'], 'record': '%s%s' % (st['name'], j['suffix']) if j['kind'] == 'record' else None,
                            'stand': st['name'], 'single': not st['multi'], 'zparking': bool(st.get('zparking')),
                            'simobject': j.get('static_model') if j.get('static_simobject') else None,
-                           'lat': j['lat'], 'lon': j['lon'], 'heading': j['heading']})
+                           'lat': j['lat'], 'lon': j['lon'], 'heading': j['heading'],
+                           'floor_m': round(g['h1'] + j.get('raise_m', 0), 3)})   # rotunda floor (GSX passenger start)
 json.dump({'jetways': setup_list}, open(build.rstrip('/\\') + '.jetways.json', 'w'), indent=1)
 # for the SDK project: the jetways placed by our own scenery file (the others are in the Community package)
 json.dump([j['id'] for j, g, rest, sp in c_jw if j['kind'] == 'static' and not j.get('static_simobject')],

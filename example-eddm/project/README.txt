@@ -25,11 +25,14 @@ Move a jetway by hand / commands (sim running):  tools\cmd.ps1 "prefix MUJW_A204
                                                  tools\cmd.ps1 dock | undock | park | status | doors | jetways | cfg
 Log: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalState\WASM\MSFS2024\eddm-jetways-dev\work\mujw.log
 
+Test the GSX boarding without the sim (after building):
+  node tools\wasm\test\gsx_sim.mjs tools\wasm\mujw.wasm A204 B77W gsx
+
 Before testing the release installer: close the sim, close this project in Developer Mode, and move
 zz-eddm-jetways-records out of Community (the release must not meet the dev objects).
 
 While the release is installed, sim-wings' EDDMAirport.bgl carries our jetway names. Then build from
 a copy of the package with the original airport file (from the installer's backup in %LOCALAPPDATA%\EDDM-Jetways\backup)
 instead of the Community folder, e.g.
-  python tools\release\make_release.py build\vendor-orig\simwings-airport-eddm-munich 1.0.0
+  python tools\release\make_release.py build\vendor-orig\simwings-airport-eddm-munich 2.0.1
   (build the shared app in ..\efb-app first)

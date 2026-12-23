@@ -30,6 +30,7 @@ installer builds the jetways on your own PC, from the sim-wings Munich you own.
   for your own aircraft (always on since 1.2.1).
 - **GSX:** GSX's jetway button docks the jetways, and they stay docked during boarding.
   Boarding goes through the jetways, with no stairs or buses.
+  With GSX 4.1 or newer you see the passengers walk through the jetways.
 - **Automatic (on by default):** the jetways dock when you arrive (parked, parking brake set, engines
   off) and when you request GSX boarding or deboarding. They retract when the beacon comes on, when you
   request the GSX departure, or if the aircraft starts moving. You can switch this off in the app.
@@ -47,9 +48,10 @@ installer builds the jetways on your own PC, from the sim-wings Munich you own.
 ## Install
 
 1. Close MSFS.
-2. Unzip this folder anywhere (not in Community).
-3. Double-click **EDDM-Jetways-Setup.exe**. Click **Install**. It:
-   - copies the package `eddm-jetways` into your Community folder,
+2. Unzip the whole download to a normal folder (not in Community).
+3. Double-click **Install.bat**. It shows the folders it found. Type **1** and press Enter. It:
+   - copies the package `eddm-jetways` into your Community folder, with its scenery part `zz-eddm-jetways-scenery` and
+     the EFB app `jetways-efb`,
    - builds the jetways from your sim-wings jetway models (the multi-jetway and the single stands),
    - points those stands' sim jetways to the new jetways, in sim-wings' airport file (`EDDMAirport.bgl`)
      plus any other EDDM add-on that carries sim-wings' jetways. Only the model name of those jetways
@@ -58,8 +60,19 @@ installer builds the jetways on your own PC, from the sim-wings Munich you own.
      makes its own from the airport), it creates a small one, `EDDM-Jetways.ini`, with only these stands.
 4. Start MSFS.
 
-The installer finds the Community folder, sim-wings Munich and your GSX profiles by itself and shows
-them in its window. If something is missing, see the next section.
+It takes about half a minute. Everything is built before any of your files is changed, and if installing fails your
+original files are put back.
+
+### Rather copy the files yourself?
+
+Type **2** instead. Nothing in Community is changed. You get a folder `EDDM-Jetways-to-copy` on your Desktop:
+
+- `1 - Community`: copy everything in it into your Community folder and choose *Replace the files in the destination*.
+  It holds only the new files and the few changed files of sim-wings Munich, so the rest of the scenery stays as it is.
+- `2 - GSX`: copy it into your GSX profile folder (if you use GSX).
+- `3 - Originals (to undo)`: the files from before, to paste back if you want to undo it.
+
+You don't need to copy sim-wings Munich to the Desktop first. `READ ME FIRST.txt` in that folder has the exact paths.
 
 ### Single stands
 
@@ -71,16 +84,26 @@ them in its window. If something is missing, see the next section.
 
 ## If the installer can't find something
 
-**Windows shows "Windows protected your PC"**
-The installer isn't code-signed, so SmartScreen may warn you. Click *More info*, then *Run anyway*.
-The VirusTotal report is linked on the download page.
+**Windows asks if you want to open Install.bat**
+Windows asks this for scripts from the internet. The installer is plain text: right-click `Install.bat` or
+`setup\install.ps1` and choose *Edit* to read exactly what it does. If your antivirus program reports it, don't install
+it and please let me know.
 
-**"Community folder not found"**
+**"The MSFS 2024 Community folder was not found"**
 The installer reads the folder from MSFS's own settings file, `UserCfg.opt`
 (Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\UserCfg.opt`,
 Steam: `%APPDATA%\Microsoft Flight Simulator 2024\UserCfg.opt`). Near the end is a line like
 `InstalledPackagesPath "D:\MSFS2024\Packages"`; your Community folder is that path plus `\Community`.
-Choose it with **Browse...**.
+Type **3** and drag the folder onto the window.
+
+**"... is in use or protected", "could not be encrypted" or "access denied"**
+Sometimes Windows keeps a scenery folder locked, so the installer can't change it. Try these in order:
+
+1. Close MSFS, Aerosoft One and your add-on manager, and run **Install.bat** again.
+2. Type **2** instead (prepare it on the Desktop) and paste the result into Community yourself.
+3. If pasting is refused too, replace the scenery folder by a copy of it: copy `simwings-airport-eddm-munich` from
+   Community to your Desktop (if Windows asks to copy it without encryption, choose *Yes*), move the old folder out of
+   Community and keep it until everything works, put the copy in Community, and run **Install.bat** again.
 
 **"sim-wings Munich (EDDM) was not found"**
 The installer looks for a package with `SimObjects\Landmarks\EDDM_Jetway` and
@@ -89,7 +112,7 @@ Aerosoft One / your add-on manager) in this Community folder. The Marketplace ve
 its files are encrypted.
 
 **GSX profile folder**
-The installer uses `%APPDATA%\Virtuali\GSX\MSFS\`. Without GSX the add-on still works (app or automatic
+The installer uses `%APPDATA%\Virtuali\GSX\MSFS\` (another folder: type **3**). Without GSX the add-on still works (app or automatic
 mode).
 
 ## Use
@@ -101,8 +124,13 @@ mode).
 
 ## GSX notes
 
-- GSX boards "through the airport's own jetway system": passengers are counted, but not shown walking
-  inside these jetways.
+- With GSX 4.1 or newer the passengers walk through the jetways to the door (since 2.0.0). With an older GSX
+  they are counted, but not shown walking.
+- If you use zparking (or another EDDM add-on), run the installer again after you update it.
+- **Large aircraft such as the A380 can stand too far forward.** Where the sim starts your flight, and where the
+  docking guidance (VDGS) or GSX tells you to stop, comes from the airport's parking spots, not from this add-on.
+  At stands made for smaller aircraft (108, for example) an A380 then stands with its nose past the jetways, and
+  some jetways can't reach its doors. Use the A380 stands A113, 317 or 318.
 - After the jetway button GSX may wait about 30 seconds before it reports "Jetways operation completed".
 - If you install a GSX profile for EDDM later, run the installer again: it then sets the stands in that
   profile and removes its own `EDDM-Jetways.ini`.
@@ -120,16 +148,16 @@ The parking mod's own 18 jetways (A202, A205, A210, A212, A213, A217,
 A220, A223, A248, A252, B101, B111, B115, B117, A101, 099, 199, 301) are built from its own jetway models
 and work like the others: automatic docking, the app's buttons, GSX.
 
-**Order:** install or update the parking mod first, then run this installer and click **Install** again.
+**Order:** install or update the parking mod first, then run **Install.bat** (again).
 
 ## After a sim-wings update
 
-Run the installer and click **Install** again (also after installing or updating an EDDM parking mod). It picks up the new files, backs them up, and sets them
+Run **Install.bat** again (also after installing or updating an EDDM parking mod). It picks up the new files, backs them up, and sets them
 up again.
 
 ## Uninstall
 
-Close MSFS, start **EDDM-Jetways-Setup.exe** and click **Uninstall**. It removes the package and the GSX
+Close MSFS and double-click **Uninstall.bat** (it also removes an install made by the old Setup.exe). It removes the package and the GSX
 profile it made, and puts back every file it changed (unless an update has replaced that file since).
 The backups stay in `%LOCALAPPDATA%\EDDM-Jetways\backup`.
 The shared EFB app "Jetways" (package `jetways-efb`) stays while another Jetways airport is installed.

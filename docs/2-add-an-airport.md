@@ -7,7 +7,8 @@ steps below. The file names here are the example's.
 |---|---|
 | MSFS 2020 airport record (`0x56`), or fixed jetways merged into a terminal model | `example-yssy/` |
 | MSFS 2024 airport record (`0x113`), or second jetways placed as SimObjects | `example-cyyz/` |
-| second jetways that are separate fixed library models | `example-eddm/` |
+| second jetways that are separate fixed library models | `example-eddm/` or `example-eddf/` |
+| MARS stands: a second jetway record on a sub-spot | `example-eddf/` |
 | a parking or layout mod that replaces the airport file | `example-eddm/` or `example-cyyz/` |
 
 Step 1 shows which kind you have.
@@ -60,7 +61,7 @@ python -I tools/analysis/static_jetways.py <scenery folder> scan.json tools/stat
 ```
 
 Run that one first. If your airport has no fixed jetways, take that part out of `make_stands.py`, `make_release.py` and
-`Setup.cs`.
+the installer.
 
 Check a few stands against a chart. The position, heading and model of every jetway come from this file.
 
@@ -127,5 +128,8 @@ deck; GSX; leaving the stand; loading a new flight.
 
 Build `ALL` (every stand with more than one jetway) or `ALL+SINGLES` (the single-jetway stands too). Including the
 singles gives AI traffic jetways everywhere.
+
+For GSX passengers in every jetway, take the "GSX passengers" part of the module from `example-eddm/`; see
+[GSX boarding](8-gsx-boarding.md).
 
 Next: [add your airport to the EFB app](3-efb-app.md).

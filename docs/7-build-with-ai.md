@@ -30,7 +30,8 @@ Fill in the parts between `< >`:
 ```
 I want to add moving jetways to <ICAO>, scenery <developer and name>, in MSFS 2024.
 
-Read README.md and all files in docs/ first. Then look at example-yssy/, example-cyyz/ and example-eddm/.
+Read README.md and all files in docs/ first. Then look at example-yssy/, example-cyyz/, example-eddm/ and example-eddf/.
+Use the script installer from example-eddm or example-eddf, not an exe.
 A copy of the scenery is in <folder>. Never change the scenery in my Community folder without asking me.
 
 Start with steps 1 and 2 of docs/2-add-an-airport.md. Tell me:
